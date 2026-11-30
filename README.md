@@ -8,5 +8,17 @@ Learn Linux
 - [Linux cgroup：管理进程的资源使用](namespace-cgroup/cgroup.md)
 - [容器运行时如何使用 namespace 和 cgroup](namespace-cgroup/container-runtime.md)
 - [Linux 文件目录结构详解](file-structure/linux-file-structure.md)
+- [Linux /var：系统运行时产生的数据放在哪里](var/var.md)
 - [在 Ubuntu 上安装和运行 Docker](docker/ubuntu-docker.md)
+- [Docker 在宿主机上的配置与文件](docker/docker-host-files.md)
+- [containerd 如何与 Docker 一起工作](docker/containerd.md)
+- [Docker 命令参考](docker/docker-commands.md)
 - [容器的文件系统、镜像与宿主机内核兼容性](docker/container-filesystem-kernel.md)
+
+- [Linux /proc：查看进程与内核运行状态](proc/proc.md)
+- [Linux /sys：查看内核设备模型](sys/sys.md)
+
+- [将新磁盘加入 LVM 并扩展根文件系统](file-system/lvm-expand-root.md)
+- [Linux 常见文件系统：ext4、XFS、Btrfs 和其他选择](file-system/linux-filesystems-comparison.md)
+- [5000 台 Linux 主机的无代理方案：Ansible SSH 直连、AWX 与 Rundeck](ssh-management/agentless-5000-nodes.md)
+- [5000 台 Linux 主机的有代理方案：Puppet + Salt](ssh-management/agent-5000-nodes.md)
