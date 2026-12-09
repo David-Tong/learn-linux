@@ -319,74 +319,9 @@ df -hT /
 
 根 LV 跨多块磁盘后，普通线性 LVM 不提供磁盘故障冗余；任一承载该 LV 数据的磁盘故障都可能导致数据丢失。持续保留可恢复的备份。
 
-## ext 文件系统工具集：e2fsprogs
+## ext 文件系统工具集
 
-`e2fsprogs` 是管理 ext2、ext3 和 ext4 文件系统的一组工具。名称中的 `2fs` 来自 ext2 的历史，并不表示这些工具只能用于 ext2。你可能会看到类似 `ck2fs`、`mk2fs` 的说法；常用的实际命令分别是 **`e2fsck`** 和 **`mke2fs`**。这些工具不用于管理 XFS。
-
-| 命令 | 作用 | 是否修改数据 |
-| --- | --- | --- |
-| `dumpe2fs` | 查看 superblock 和块组等元数据 | 只读查看 |
-| `resize2fs` | 调整 ext 文件系统大小 | 修改文件系统元数据 |
-| `e2fsck` | 检查并按选项或交互确认修复一致性问题 | 检查时可能修复；`-n` 不写入 |
-| `mke2fs` | 在设备上创建 ext2/3/4 文件系统 | **写入新文件系统，会破坏原有数据** |
-| `tune2fs` | 查看或调整文件系统参数 | `-l` 查看；其他选项可能修改 |
-| `debugfs` | 检查和调试 ext 文件系统 | 默认只读；启用写模式后可修改，需谨慎 |
-
-先检查设备和类型，以下示例中的 LV 路径只适用于本文的机器：
-
-```bash
-findmnt -no SOURCE,FSTYPE,TARGET /
-lsblk -f
-sudo blkid /dev/ubuntu-vg/ubuntu-lv
-```
-
-`blkid` 可识别文件系统签名和 UUID，但它属于另一套块设备工具，不是 e2fsprogs；没有识别到签名也不能证明设备为空。
-
-### `dumpe2fs`：查看布局
-
-```bash
-sudo dumpe2fs -h /dev/ubuntu-vg/ubuntu-lv
-```
-
-`-h` 只显示 superblock 信息；不加 `-h` 还会显示块组信息。输出包含块数、块大小、UUID 等，具体字段见前面的“如何读取 superblock”。对于已挂载且正在变化的文件系统，磁盘上读出的信息可能陈旧或不一致。
-
-### `resize2fs`：调整文件系统大小
-
-```bash
-sudo resize2fs /dev/ubuntu-vg/ubuntu-lv
-```
-
-不指定大小时通常扩展至底层设备可用大小。它只调整文件系统，**不会扩大分区或 LV**；要先扩展底层设备。常见 ext4 可在线扩容，缩容则需卸载并先进行检查，根文件系统通常需要救援环境。执行流程及验证方法见前面的 `resize2fs` 小节。
-
-### `e2fsck`：检查和修复
-
-在确认目标是 ext 文件系统、已卸载且有可恢复备份后，可以检查：
-
-```bash
-sudo e2fsck -f /dev/ubuntu-vg/ubuntu-lv
-```
-
-`-f` 即使文件系统看似干净也强制检查；交互模式会询问是否修复，修复会写入磁盘。不要在已挂载的根文件系统上执行此命令，应从救援环境启动并确认目标未挂载。`-n` 表示不修复，但对已挂载文件系统得到的结果仍可能无效，不能作为一致性结论。不要盲目加 `-y` 自动接受修复；故障设备应先保护数据并评估恢复方案。[e2fsck 手册](https://man7.org/linux/man-pages/man8/e2fsck.8.html)
-
-### `mke2fs`：创建文件系统
-
-`mke2fs -t ext4` 和 `mkfs.ext4` 可用于在指定设备上创建 ext4。创建会覆盖原有文件系统元数据，可能导致已有数据丢失；**绝不能为了扩容而在现有根 LV 上执行它**。例如，只有在明确确认某个未挂载、可清空的实验设备后，才考虑类似下面的命令：
-
-```text
-sudo mkfs.ext4 <已确认可清空的实验设备>
-```
-
-尖括号是占位符，不是可直接执行的设备名。创建文件系统和用 `resize2fs` 扩展已有文件系统是不同操作。[mke2fs 手册](https://man7.org/linux/man-pages/man8/mke2fs.8.html)
-
-### `tune2fs`：查看或调整参数
-
-```bash
-sudo tune2fs -l /dev/ubuntu-vg/ubuntu-lv
-```
-
-这里 `-l` 只列出信息。`tune2fs` 还可以修改标签、预留块和文件系统特性等；不同选项可能写入元数据或影响兼容性，修改前应查看 `man tune2fs` 并备份。
-
-这些工具针对 ext 家族；XFS 常用 `xfs_info`、`xfs_growfs`、`xfs_db` 和 `xfs_repair`，不能直接互换。具体参数可使用 `man dumpe2fs`、`man resize2fs` 等查看本机版本的手册。
+`resize2fs`、`e2fsck` 等工具的介绍见独立文档：[ext 文件系统工具集：e2fsprogs](e2fsprogs.md)。
 
 ## 5. 缩减 LV 和文件系统
 

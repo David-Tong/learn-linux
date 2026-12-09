@@ -19,6 +19,13 @@ Learn Linux
 - [Linux /sys：查看内核设备模型](sys/sys.md)
 
 - [将新磁盘加入 LVM 并扩展根文件系统](file-system/lvm-expand-root.md)
+- [ext 文件系统工具集：e2fsprogs](file-system/e2fsprogs.md)
 - [Linux 常见文件系统：ext4、XFS、Btrfs 和其他选择](file-system/linux-filesystems-comparison.md)
 - [5000 台 Linux 主机的无代理方案：Ansible SSH 直连、AWX 与 Rundeck](ssh-management/agentless-5000-nodes.md)
 - [5000 台 Linux 主机的有代理方案：Puppet + Salt](ssh-management/agent-5000-nodes.md)
+
+- [Linux 进程间通信（IPC）](ipc/linux-ipc.md)
+- [Linux NUMA、CPU 与内存拓扑](server/linux-numa-cpu-memory.md)
+- [现代服务器拓扑：缓存、Chiplet、PCIe、GPU 与 CXL](server/server-topology.md)
+
+- [中断与 Linux：从硬件事件到内核处理](irq/linux-interrupts.md)
