@@ -25,7 +25,11 @@ Learn Linux
 - [5000 台 Linux 主机的有代理方案：Puppet + Salt](ssh-management/agent-5000-nodes.md)
 
 - [Linux 进程间通信（IPC）](ipc/linux-ipc.md)
+- [从当前 Bash 认识进程的 proc 目录](process/proc-process.md)
 - [Linux NUMA、CPU 与内存拓扑](server/linux-numa-cpu-memory.md)
 - [现代服务器拓扑：缓存、Chiplet、PCIe、GPU 与 CXL](server/server-topology.md)
 
 - [中断与 Linux：从硬件事件到内核处理](irq/linux-interrupts.md)
+- [Linux perf：从性能计数到热点分析](performance/linux-perf.md)
+- [perf 实验：模拟 HFT 热路径](performance/hft-perf/hft-perf-lab.md)
+- [Linux sar：查看系统活动与历史性能数据](performance/linux-sar.md)
