@@ -33,3 +33,5 @@ Learn Linux
 - [Linux perf：从性能计数到热点分析](performance/linux-perf.md)
 - [perf 实验：模拟 HFT 热路径](performance/hft-perf/hft-perf-lab.md)
 - [Linux sar：查看系统活动与历史性能数据](performance/linux-sar.md)
+- [eBPF：在 Linux 内核中运行受验证的程序](eBPF/ebpf.md)
+- [eBPF 实验：用 bpftrace 观察系统调用](eBPF/ebpf-lab.md)
