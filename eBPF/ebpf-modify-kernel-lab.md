@@ -1,12 +1,14 @@
 # eBPF 实验：改变内核函数的返回结果
 
-在[系统调用计数实验](ebpf-lab.md)中，`count()` 只更新 BPF map，不会自动改变系统调用的结果。本实验使用 bpftrace 的 `override()`，让符合条件的内核函数跳过执行并返回指定值，观察用户程序看到的变化。这里改变的是**临时的运行时行为**，不是修改内核源代码或内核镜像。
+在[系统调用计数实验](ebpf-lab.md)中，我们只观察系统调用。这次使用 bpftrace 的 `override()`，让内核跳过被探测的函数，向调用者返回指定值。
+
+实验针对 `getuid`：成功时，`id -ru` 会看到 `4194304`，而不是原来的真实 UID。改变的是这次调用看到的结果，账户和进程的实际凭据不会改变；停止 bpftrace 后探针解除。
 
 ## 环境和限制
 
-建议在有 sudo 权限的隔离测试虚拟机中运行。示例针对 x86-64 Linux，使用 `__x64_sys_getuid`；其他架构的函数名不同。需要安装 bpftrace 和 `id`（通常来自 coreutils）。
+使用有 sudo 权限的隔离 Linux 测试虚拟机，安装 bpftrace 和 GNU coreutils。示例针对 `x86_64` 的 `__x64_sys_getuid`，其他架构的函数名可能不同。
 
-`override()` 需要 kprobe、`CONFIG_BPF_KPROBE_OVERRIDE`，并且目标函数必须允许错误注入（`ALLOW_ERROR_INJECTION`）。即使有 root 权限，也可能由于内核配置、安全策略或虚拟化限制而无法使用。函数名称可用不代表一定允许覆盖。bpftrace 版本和内核不同，实验可能无法运行；不要尝试绕过这些限制。
+内核须支持 kprobe 和 `CONFIG_BPF_KPROBE_OVERRIDE`，目标函数还必须允许错误注入（`ALLOW_ERROR_INJECTION`）。不同内核、bpftrace 版本和安全策略可能导致附加失败或探针不生效；列出函数或启用配置都不保证实验成功。
 
 ```bash
 uname -m
@@ -15,42 +17,65 @@ sudo bpftrace -l 'kprobe:__x64_sys_getuid'
 grep CONFIG_BPF_KPROBE_OVERRIDE /boot/config-$(uname -r) 2>/dev/null
 ```
 
-配置文件不存在时，最后一条命令没有输出，并不能据此判断配置是否开启。若函数未列出或加载失败，检查内核配置及权限；并非所有系统都支持该示例。
+这些命令只检查环境，不修改返回值。`-l` 查询可列出的探测点；没有输出表示该查询没有列出目标，并不单独证明实际附加一定失败。`CONFIG_BPF_KPROBE_OVERRIDE=y` 表示配置项开启，不代表目标函数一定可用。最后一条没有输出也可能是配置文件不存在或无法读取，因为 `2>/dev/null` 隐藏了错误。
 
 ## 1. 记录正常结果
 
-在终端 B 执行：
+在终端 B 以普通用户运行：
 
 ```bash
-id -u
+id -ru
 ```
 
-记下当前用户的真实 UID，例如 `1000`。不要以 root 运行这个测试命令。
+例如输出 `1000`。`-r` 指定真实 UID；GNU `id -u` 默认显示的是有效 UID，通常调用 `geteuid`，与本实验探测的 `getuid` 不同。两者平时可能同为 `1000`，但不能因此互换。
 
-## 2. 覆盖返回值
+## 2. 附加探针并测试
 
-在终端 A 运行：
+在终端 A 运行，保持程序运行：
 
 ```bash
 sudo bpftrace --unsafe -e 'kprobe:__x64_sys_getuid /comm == "id"/ { @hits = count(); override(4194304); }'
 ```
 
-等待 `Attaching ...` 后，在终端 B 再次执行：
+其中 `comm == "id"` 过滤短命令名为 `id` 的任务，`@hits` 记录动作块命中次数，`override(4194304)` 指定替代返回值。该过滤会匹配系统中所有同名任务，因此应在隔离环境运行。
+
+等待显示 `Attached 1 probe` 或附加完成的提示，再在终端 B 以普通用户运行：
 
 ```bash
-id -u
+id -ru
 ```
 
-若内核支持且程序成功附加，预期输出 `4194304`。返回值由探针替代，`id` 看到的 UID 随之改变。`@hits` 记录命中次数；它与 `override()` 是两个独立操作，计数本身不会触发修改。`comm == "id"` 会匹配系统中所有短命令名为 `id` 的任务，而不只匹配终端 B，因此仅在隔离环境中运行。
+如果探针命中且覆盖生效，预期输出 `4194304`。附加提示本身不证明探针已命中；若出现 `not traceable` 警告，也需要通过实际测试确认结果。
 
-这不是修改账户的真实 UID 或权限凭据，也不是让进程获得新的权限。`override()` 跳过被探测函数并返回给定值；它只能用于内核允许错误注入的函数，不能任意修改任何系统调用或内核内存。
+实际运行中，在启动探针前后分别执行 `id -ru`，观察到：
 
-## 3. 停止并验证恢复
+```text
+# 探针启动前
+1000
 
-在终端 A 按 Ctrl-C，查看 `@hits`；退出后探针解除。回到终端 B 再运行 `id -u`，应重新看到步骤 1 的 UID。若没有命中，确认附加完成后才执行测试，并检查命令名、架构与内核支持。
+# 探针运行期间
+4194304
+```
 
-## 延伸
+第二次输出说明这次测试中返回值覆盖生效，即使附加时出现了 `not traceable` 警告。它并不表示真实 UID 已被修改。
 
-其他 eBPF 程序类型可在各自允许的范围内影响行为，例如 XDP 程序可以对入站数据包返回 `XDP_DROP`。不同类型的挂载点、允许操作和返回值语义不同；不能把本实验的 `override()` 用于普通 tracepoint。若要持久修改内核逻辑，应研究内核源码、构建和部署流程，而不是依赖本实验的临时探针。
+## 3. 停止并验证
 
-参考：[bpftrace `override()` 文档](https://bpftrace.org/docs/0.21#override)、[Linux 内核 BPF 运行文档](https://docs.kernel.org/bpf/bpf_prog_run.html)。
+在终端 A 按 Ctrl-C，查看 `@hits`，然后在终端 B 再运行 `id -ru`。正常情况下，探针解除后会重新显示步骤 1 的 UID，例如 `1000`。计数表示动作块被执行过；输出的 UID 才能验证用户程序是否看到了预期结果。
+
+## 为什么之前没有成功？
+
+之前探测的是 `__x64_sys_getuid`，测试却使用了 `id -u`。GNU `id -u` 查询有效 UID，而 `id -ru` 查询真实 UID；当前 GNU coreutils 对这两种情况分别调用 `geteuid()` 和 `getuid()`。因此，即使两个 UID 都是 `1000`，原测试也可能根本没有调用被探测的函数。这是原实验中的命令不匹配，请改用 `id -ru` 重试。
+
+之前还观察到：目标没有被 `bpftrace -l` 列出，附加时出现 `not traceable` 警告，随后显示 `Attached 1 probe`；`id -u` 输出 `1000`，退出后没有 `@hits`。这些结果证明没有观察到动作块命中，但**不能确定**修正命令后目标函数一定能被探测或允许覆盖。请在探针运行期间测试 `id -ru`，再检查退出时的计数。
+
+如果 `id -ru` 仍没有命中，先确认两终端的执行顺序和架构，再查看可列出的相关探测点：
+
+```bash
+uname -m
+sudo bpftrace -l 'kprobe:*getuid*'
+```
+
+还可以用 `strace -e trace=getuid,geteuid id -ru` 查看本机 `id` 实际发出的调用（需要安装 strace）。若能看到 `getuid()`，却仍没有命中，继续检查目标符号、kprobe 支持和权限；若没有看到，则根据实际输出检查本机 `id` 实现。相似函数名不一定具有相同语义，也不一定允许错误注入，不能直接替换。
+
+参考：[GNU coreutils 的 id 实现](https://github.com/coreutils/coreutils/blob/master/src/id.c)、[bpftrace override 文档](https://github.com/bpftrace/bpftrace/blob/master/docs/stdlib.md)、[bpftrace 命令参考](https://github.com/bpftrace/bpftrace/blob/master/man/adoc/bpftrace.adoc)。
