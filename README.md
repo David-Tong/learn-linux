@@ -20,6 +20,9 @@ Learn Linux
 
 - [将新磁盘加入 LVM 并扩展根文件系统](file-system/lvm-expand-root.md)
 - [ext 文件系统工具集：e2fsprogs](file-system/e2fsprogs.md)
+- [查看文件系统、超级块、挂载点和 inode](file-system/filesystem-inspection.md)
+- [稀疏文件：文件大小和实际占用空间](file/sparse-file.md)
+- [从 PCI 控制器找到块设备和文件系统](block-device/discover-block-devices.md)
 - [Linux 常见文件系统：ext4、XFS、Btrfs 和其他选择](file-system/linux-filesystems-comparison.md)
 - [5000 台 Linux 主机的无代理方案：Ansible SSH 直连、AWX 与 Rundeck](ssh-management/agentless-5000-nodes.md)
 - [5000 台 Linux 主机的有代理方案：Puppet + Salt](ssh-management/agent-5000-nodes.md)
